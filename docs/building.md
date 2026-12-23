@@ -121,10 +121,32 @@ Protect the repository first, then add the certificate. On GitHub:
    /usr/bin/openssl x509 -in mac-cert.pem -noout -fingerprint -sha1 | sed 's/.*=//; s/://g'
    ```
 
-5. In the same place, set `SIGN_RELEASES` to `on`.
+5. Make the update key and add it to the same environment, as described below.
+6. Where you set `MAC_CERT_SHA1`, set `SIGN_RELEASES` to `on`.
 
 The reviewer checks that the tag's commit is on `main` before approving: the workflow that gets the keys is the one in
 that commit.
 
-From the next `v*` tag on, the `sign-macos` job waits for a reviewer and signs the app. Say in that release's notes
-that Mac users grant both permissions once more. `scripts/throwaway-mac-certificate.sh` makes a certificate for tests.
+From the next `v*` tag on, the jobs `sign-macos` and `sign-updates` wait for a reviewer and then sign the release. Say
+in that release's notes that Mac users grant both permissions once more. `scripts/throwaway-mac-certificate.sh` makes a
+certificate for tests.
+
+### The update key
+
+A second key signs the files that an installed app can update itself with: `openSkydive-macOS.app.tar.gz` and the
+Windows installer. With `SIGN_RELEASES` on, a release also gets `latest.json`, which has the version, the addresses and
+the signatures. No released version of the app reads them yet.
+
+One maintainer makes the key once, in a checkout after `npm ci`. The command asks for a password:
+
+```bash
+npx tauri signer generate -w ~/openskydive-keys/update.key
+```
+
+Add what is in `update.key` to the `release` environment as the secret `UPDATE_KEY`
+(`pbcopy < ~/openskydive-keys/update.key` copies it without showing it), and its password as `UPDATE_KEY_PASSWORD`. Two
+maintainers keep both in a password manager. `update.key.pub` is public. If the key is lost, installed apps accept no
+further update, and everyone must install one version by hand.
+
+With signing on, a release needs a tag that is `v` and the version in `src-tauri/tauri.conf.json`. Any other tag stops at
+`sign-updates`.
