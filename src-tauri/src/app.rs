@@ -752,6 +752,12 @@ fn get_settings(core: tauri::State<'_, Core>) -> Settings {
     core.store.load()
 }
 
+/// What the bar has yet to say about a settings file that could not be read; asked when the bar can show it.
+#[tauri::command]
+fn unread_settings(core: tauri::State<'_, Core>) -> Option<String> {
+    core.store.untold_problem().inspect(|problem| eprintln!("openSkydive: {problem}"))
+}
+
 #[tauri::command]
 fn save_settings(app: AppHandle, core: tauri::State<'_, Core>, settings: Settings) -> Result<(), String> {
     let settings = settings.from_window(&core.store.load());
@@ -1863,7 +1869,11 @@ fn check_setup_if_asked(context: &tauri::Context) {
     let platform = dirs::config_dir().unwrap_or_default().join(&context.config().identifier);
     let home = std::env::var(crate::dev_home::VARIABLE).ok();
     let (config, _) = crate::dev_home::folders(home.as_deref(), platform.clone(), platform);
-    let settings = FileStore::new(config.join("settings.json")).load();
+    let store = FileStore::new(config.join("settings.json"));
+    let settings = store.load();
+    if let Some(place) = store.problem() {
+        eprintln!("openSkydive --doctor: settings.json could not be read in full ({place}). These checks may not use your model.");
+    }
     let resources = tauri::utils::platform::resource_dir(context.package_info(), &tauri::Env::default());
     let background = background_input(&settings, demo_from_env());
     std::process::exit(crate::doctor::check(
@@ -2035,6 +2045,7 @@ pub fn run() {
             drag_mascot,
             end_mascot_drag,
             get_settings,
+            unread_settings,
             keep_mode,
             save_settings,
             get_bindings,
